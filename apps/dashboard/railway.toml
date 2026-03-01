@@ -1,0 +1,10 @@
+[build]
+builder = "nixpacks"
+buildCommand = "pnpm run db:generate && pnpm build:all"
+
+[deploy]
+startCommand = "pnpm start:dashboards"
+
+[build.nixpacksPlan.phases.install]
+dependsOn=["setup"]
+cmds=[ "pnpm install --no-frozen-lockfile" ]

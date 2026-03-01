@@ -1,0 +1,13 @@
+{
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "CommonJS",
+        "strict": true,
+        "esModuleInterop": true,
+        "moduleResolution": "node",
+        "declaration": true,
+        "outDir": "dist",
+        "baseUrl": "./src"
+    },
+    "include": ["src", "index.ts"]
+}

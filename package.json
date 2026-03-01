@@ -1,0 +1,52 @@
+{
+    "name": "flash_work_monorepo",
+    "private": true,
+    "scripts": {
+        "build:all": "turbo run build",
+        "start:dashboards": " pnpm run start:dashboard",
+        "start:servers": " pnpm run start:server",
+        "build": "turbo run build",
+        "dev": "turbo run dev ",
+        "lint": "turbo run lint",
+        "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+        "check-types": "turbo run check-types",
+        "db:generate": "pnpm --filter @repo/db exec prisma generate",
+        "db:push": "pnpm --filter @repo/db exec prisma db push",
+        "db:force": "pnpm --filter @repo/db exec prisma  migrate reset --force",
+        "db:reset": "pnpm --filter @repo/db exec prisma migrate reset --force",
+        "build:dashboard": "pnpm turbo build --filter dashboard",
+        "start:dashboard": "cd apps/dashboard && pnpm start",
+        "build:server": "pnpm generate:dev && pnpm turbo build --filter server && cd apps/server && pnpm build",
+        "start:server": "cd apps/server && pnpm start",
+        "migrate:dev": "pnpm prisma migrate dev --schema ./packages/db/prisma/schema.prisma",
+        "generate:dev": "cd packages/db && npx prisma generate --schema=./prisma/schema.prisma"
+    },
+    "devDependencies": {
+        "@types/express": "^5.0.0",
+        "@types/node": "^22.13.9",
+        "@types/react-dropzone": "^5.1.0",
+        "eslint-config-next": "15.1.7",
+        "express": "^5.1.0",
+        "prettier": "^3.5.3",
+        "socket.io": "^4.8.1",
+        "turbo": "^2.4.4",
+        "typescript": "5.8.2"
+    },
+    "dependencies": {
+        "@prisma/client": "6.5.0",
+        "@repo/api": "workspace:*",
+        "@repo/axios": "workspace:*",
+        "@repo/db": "workspace:*",
+        "@repo/types": "workspace:*",
+        "@repo/ui": "workspace:*",
+        "dotenv": "^16.4.7",
+        "next": "16.1.1",
+        "prisma": "6.5.0",
+        "react-dropzone": "^14.3.8",
+        "zod": "^3.23.8"
+    },
+    "packageManager": "pnpm@9.0.0",
+    "engines": {
+        "node": ">=18"
+    }
+}

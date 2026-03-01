@@ -1,0 +1,73 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.mouse-over {
+  @apply hover:scale-105 hover:duration-300 duration-300 ease-linear hover:ease-linear;
+}
+
+/* Overall calendar container */
+.calendar-container {
+  padding: 1rem;
+  background-color: #f9fafb;
+  font-family: 'Inter', sans-serif;
+  border-radius: 12px;
+}
+
+/* Event style to match Figma */
+.fc-event.custom-event {
+  background-color: #fff7e6 !important; /* light yellow */
+  color: #000 !important; /* Pure black text */
+  border-left: 4px solid #ff981f !important;
+  border-radius: 0 6px 6px 0 !important; /* Only right side rounded */
+  padding: 4px 8px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  white-space: normal;
+  line-height: 1.2;
+  overflow: hidden;
+}
+
+/* Remove default blue selection borders */
+.fc-event {
+  border: none !important;
+}
+
+/* Header title styling */
+.fc-toolbar-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* View switch buttons (Month, Week, Day) */
+.fc-button {
+  background-color: white !important;
+  border: 1px solid #d1d5db !important;
+  color: #374151 !important;
+  border-radius: 8px !important;
+  font-weight: 500;
+}
+
+.fc-button-active {
+  background-color: #f0c94d !important;
+  color: white !important;
+}
+
+/* Today highlight */
+.fc-day-today {
+  background-color: #f0fdf4 !important;
+  border: 1px solid #f5d673 !important;
+}
+
+/* Hide overflow dots for full height display */
+.fc-event-title {
+  white-space: normal !important;
+}
+
+/* Calendar grid padding */
+.fc .fc-daygrid-day-frame {
+  padding: 8px;
+}

@@ -1,0 +1,11 @@
+{
+    "compilerOptions": {
+        "baseUrl": ".",
+        "paths": {
+            "@repo/api": ["packages/api/src"],
+            "@repo/db": ["packages/db/src"],
+            "@repo/types": ["packages/types/src"],
+            "@repo/axios": ["packages/axios/src"]
+        }
+    }
+}

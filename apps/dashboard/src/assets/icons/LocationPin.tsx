@@ -1,0 +1,34 @@
+import { SvgType } from "../../../packages/types/SvgType";
+import React from "react";
+
+const LocationPin = ({ ...props }: SvgType) => {
+  return (
+    <svg
+      {...props}
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M12.0846 8.74977C12.0846 7.59871 11.1519 6.66602 10.0017 6.66602C8.85067 6.66602 7.91797 7.59871 7.91797 8.74977C7.91797 9.89999 8.85067 10.8327 10.0017 10.8327C11.1519 10.8327 12.0846 9.89999 12.0846 8.74977Z"
+        stroke="#27A376"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M9.99959 17.5C9.00086 17.5 3.75 13.2486 3.75 8.80274C3.75 5.3222 6.54758 2.5 9.99959 2.5C13.4516 2.5 16.25 5.3222 16.25 8.80274C16.25 13.2486 10.9983 17.5 9.99959 17.5Z"
+        stroke="#27A376"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+};
+
+export default LocationPin;

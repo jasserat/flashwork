@@ -1,0 +1,721 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DB_CORE_URL")
+}
+
+// -----------------------------------------------------
+// CORE MODELS
+// -----------------------------------------------------
+
+model Account {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // --- Personal info ---
+  name      String
+  sexe      Sexe?
+  birthDate DateTime?
+  nas       String?
+
+  // "Include in mobile directory"
+  includeMobileDir Boolean @default(false)
+
+  // --- Emails ---
+  email    String  @unique
+  payEmail String?
+  password String
+
+  // --- Phones ---
+  phone     String? // cellulaire
+  homePhone String? // résidence
+
+  // --- Profile ---
+  picture String?
+
+  // --- Employment ---
+  status           AccountStatus    @default(AVAILABLE)
+  employmentStatus EmploymentStatus @default(ACTIF)
+  employeeType     EmployeeType?
+  hireDate         DateTime?
+  job              String?
+
+  // matricule: autoincrement unique, editable
+  matricule Int @unique @default(autoincrement())
+
+  // payroll settings
+  payrollLanguage PayrollLanguage @default(FR)
+
+  // --- Optional external IDs ---
+  sevenshiftUserId String?
+  companyId        String?
+
+  // --- Notifications toggles ---
+  n_track    Boolean @default(false)
+  n_payment  Boolean @default(false)
+  n_document Boolean @default(false)
+  n_message  Boolean @default(false)
+
+  // --- Banking / documents annexés ---
+  specimenLink   String? // renamed from SpecimenLink (keep DB mapping)
+  tipAttribution String?
+  tauxhoraire    Float?
+  hoursPerPay    Float? // nombre d'heures par paie (2 semaines)
+  pourboire      Boolean @default(false)
+  pointage       Int? // show if pourboire is true
+
+  // --- Role / org ---
+  role         Role
+  enterpriseId String?     @db.Uuid
+  enterprise   Enterprise? @relation(fields: [enterpriseId], references: [id], onDelete: SetNull)
+
+  // Poste (job position) required by hiring procedure (nullable for legacy)
+  posteId String? @db.Uuid
+  poste   Poste?  @relation(fields: [posteId], references: [id], onDelete: Restrict)
+
+  // --- Addresses (Primary + optional Secondary) ---
+  addresses AccountAddress[]
+
+  // --- Relations ---
+  userDocuments        UserDocument[]
+  documents            Document[]
+  news                 News[]
+  notifications        NotificationUser[]
+  userRooms            UserRoom[]
+  tickets              Tickets[]
+  UserEnterprise       UserEnterprise[]
+  relations            UserRelation[]
+  UserTutorialProgress UserTutorialProgress[]
+  warnings             WrittenWarning[]
+  NewsRecipient        NewsRecipient[]
+
+  // responsable mapping per enterprise (join table)
+  enterprises          EnterpriseResponsable[] @relation("ResponsableToEnterprises")
+  tutorialExamAttempts TutorialExamAttempt[] // NEW
+
+  @@map("users")
+}
+
+model AccountAddress {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId String  @db.Uuid
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  type AddressType @default(PRIMARY)
+
+  addressLine String
+  city        String
+  country     String // dropdown list; first is Canada in UI
+  region      String? // province/state (only for CA/US)
+  postalCode  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([accountId, type])
+  @@map("account_addresses")
+}
+
+model WrittenWarning {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt   DateTime @default(now())
+  title       String?
+  description String
+  fileUrl     String?
+  accountId   String   @db.Uuid
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+  @@map("written_warnings")
+}
+
+model Codes {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code            String
+  email           String
+  expiration_date DateTime
+  consumed        Boolean  @default(false)
+
+  @@index([email, consumed])
+  @@map("codes")
+}
+
+// -----------------------------------------------------
+// POSTES (JOB POSITIONS) + PARENT SNAPSHOTS + DOCUMENT TEMPLATES
+// -----------------------------------------------------
+
+model PosteParent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  name        String
+  description String?
+
+  // optional: if templates differ by enterprise; keep null for global catalog
+  enterpriseId String?     @db.Uuid
+  enterprise   Enterprise? @relation(fields: [enterpriseId], references: [id], onDelete: Cascade)
+
+  postes    Poste[]
+  documents PosteParentDocument[]
+
+  @@unique([name, enterpriseId])
+  @@map("poste_parents")
+}
+
+model Poste {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  code        String // e.g. "SERVEUR", "ADMIN", "ADJ-ADM"
+  description String
+
+  div   Int?
+  serv  Int?
+  dept  Int?
+  sDept Int? @map("s_dept")
+
+  // optional per-enterprise catalog
+  enterpriseId String?     @db.Uuid
+  enterprise   Enterprise? @relation(fields: [enterpriseId], references: [id], onDelete: Cascade)
+
+  parentId String?      @db.Uuid
+  parent   PosteParent? @relation(fields: [parentId], references: [id], onDelete: SetNull)
+
+  accounts Account[]
+
+  @@unique([code, enterpriseId])
+  @@index([parentId])
+  @@map("postes")
+}
+
+model DocumentTemplate {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  name     String
+  type     DocumentType
+  language PayrollLanguage @default(FR)
+  url      String? // optional link to a PDF template stored in R2/S3/etc.
+
+  posteParents PosteParentDocument[]
+
+  @@index([type])
+  @@map("document_templates")
+}
+
+model PosteParentDocument {
+  id            String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  posteParentId String @db.Uuid
+  templateId    String @db.Uuid
+
+  posteParent PosteParent      @relation(fields: [posteParentId], references: [id], onDelete: Cascade)
+  template    DocumentTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  // ordering in UI
+  order    Int     @default(0)
+  required Boolean @default(true)
+
+  @@unique([posteParentId, templateId])
+  @@index([posteParentId])
+  @@map("poste_parent_documents")
+}
+
+// -----------------------------------------------------
+// ENTERPRISE
+// -----------------------------------------------------
+
+model Enterprise {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  name               String
+  phone              String?
+  address            String?
+  email              String?
+  registrationNumber String?
+  sevenshift         String?
+  companyId          String?
+  picture            String?
+  tipPolicyUrl       String?
+
+  usersEnterprise UserEnterprise[]
+  documents       Document[]
+  enterpriseNews  EnterpriseNews[]
+  tutorials       Tutorial[]
+  tickets         Tickets[]
+  Account         Account[]
+
+  // responsables via join table ONLY
+  responsables EnterpriseResponsable[]
+
+  // postes / templates can optionally be enterprise-scoped
+  postes       Poste[]
+  posteParents PosteParent[]
+
+  @@map("enterprises")
+}
+
+model EnterpriseResponsable {
+  id            String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enterpriseId  String @db.Uuid
+  responsableId String @db.Uuid
+
+  enterprise  Enterprise @relation(fields: [enterpriseId], references: [id], onDelete: Cascade)
+  responsable Account    @relation("ResponsableToEnterprises", fields: [responsableId], references: [id], onDelete: Cascade)
+
+  @@unique([enterpriseId, responsableId])
+  @@map("enterprises_responsables")
+}
+
+model UserEnterprise {
+  id           String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String @db.Uuid
+  enterpriseId String @db.Uuid
+
+  Account    Account    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enterprise Enterprise @relation(fields: [enterpriseId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([enterpriseId])
+  @@map("users_enterprises")
+}
+
+// -----------------------------------------------------
+// DOCUMENTS
+// -----------------------------------------------------
+
+model Document {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  name       String
+  signNeeded Boolean
+  status     DocumentStatus?
+  type       DocumentType
+  url        String
+
+  AccountId String?  @db.Uuid
+  Account   Account? @relation(fields: [AccountId], references: [id], onDelete: SetNull)
+
+  enterpriseId String?     @db.Uuid
+  enterprise   Enterprise? @relation(fields: [enterpriseId], references: [id], onDelete: SetNull)
+
+  userDocuments UserDocument[]
+
+  @@index([enterpriseId])
+  @@map("documents")
+}
+
+model UserDocument {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  AccountId  String @db.Uuid
+  documentId String @db.Uuid
+
+  Account  Account  @relation(fields: [AccountId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([AccountId, documentId])
+  @@map("users_documents")
+}
+
+// -----------------------------------------------------
+// NEWS
+// -----------------------------------------------------
+
+model News {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  title          String
+  type           String
+  state          String
+  content        Json
+  AccountId      String?         @db.Uuid
+  Account        Account?        @relation(fields: [AccountId], references: [id], onDelete: SetNull)
+  enterpriseNews EnterpriseNews?
+
+  recipients NewsRecipient[]
+
+  @@map("news")
+}
+
+model NewsRecipient {
+  id        String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  newsId    String @db.Uuid
+  accountId String @db.Uuid
+
+  News    News    @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  Account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([newsId, accountId])
+  @@map("news_recipient")
+}
+
+model EnterpriseNews {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enterpriseId String     @db.Uuid
+  newsId       String     @unique @db.Uuid
+  enterprise   Enterprise @relation(fields: [enterpriseId], references: [id], onDelete: Cascade)
+  news         News       @relation(fields: [newsId], references: [id], onDelete: Cascade)
+
+  @@map("enterprises_news")
+}
+
+// -----------------------------------------------------
+// NOTIFICATIONS (FIXED: remove implicit Account[] from Notification)
+// -----------------------------------------------------
+
+model Notification {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  content           String
+  isRead            Boolean
+  status            String
+  type              String
+  roomId            String?            @db.Uuid
+  room              Room?              @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  notificationUsers NotificationUser[]
+  notificationRooms NotificationRoom[]
+
+  @@map("notifications")
+}
+
+model NotificationUser {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  AccountId      String   @db.Uuid
+  notificationId String   @db.Uuid
+  isSender       Boolean?
+  isRead         Boolean  @default(false)
+
+  Account      Account      @relation(fields: [AccountId], references: [id], onDelete: Cascade)
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([AccountId, isRead])
+  @@map("notifications_users")
+}
+
+model NotificationRoom {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  notificationId String @db.Uuid
+  roomId         String @db.Uuid
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  room         Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("notifications_rooms")
+}
+
+model Room {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  lastMessage       String?
+  notificationRooms NotificationRoom[]
+  participants      UserRoom[]
+  Notification      Notification[]
+
+  @@map("rooms")
+}
+
+model UserRoom {
+  id        String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  AccountId String @db.Uuid
+  roomId    String @db.Uuid
+
+  Account Account @relation(fields: [AccountId], references: [id], onDelete: Cascade)
+  room    Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("users_rooms")
+}
+
+// -----------------------------------------------------
+// TICKETS
+// -----------------------------------------------------
+
+model Tickets {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  type         TicketType
+  category     TicketCategory?
+  title        String
+  content      Json
+  ticketUrl    String?
+  AccountId    String?         @db.Uuid
+  Account      Account?        @relation(fields: [AccountId], references: [id], onDelete: SetNull)
+  enterpriseId String?         @db.Uuid
+  enterprise   Enterprise?     @relation(fields: [enterpriseId], references: [id], onDelete: SetNull)
+
+  @@map("tickets")
+}
+
+// -----------------------------------------------------
+// RELATIONS
+// -----------------------------------------------------
+
+model Relation {
+  id       String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  relation UserRelation[]
+
+  @@map("relations")
+}
+
+model UserRelation {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id      String   @db.Uuid
+  relation_id  String   @db.Uuid
+  relation     Relation @relation(fields: [relation_id], references: [id], onDelete: Cascade)
+  account      Account  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  created_date DateTime @default(now())
+
+  @@index([user_id])
+  @@map("users_relations")
+}
+
+// -----------------------------------------------------
+// TUTORIALS + FILES (FIXED) + PROGRESS + EXAM/ASSESSMENT
+// -----------------------------------------------------
+
+model Tutorial {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  link                 String
+  title                String
+  desc                 String
+  enterpriseId         String?                @db.Uuid
+  enterprise           Enterprise?            @relation(fields: [enterpriseId], references: [id], onDelete: SetNull)
+  files                TutoFiles[]
+  tutorialStatus       TutorialStatus?
+  UserTutorialProgress UserTutorialProgress[]
+
+  // NEW: 0..1 exam per tutorial
+  exam TutorialExam?
+
+  @@map("tutorials")
+}
+
+model TutoFiles {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  link       String
+  title      String
+  tutorialId String   @db.Uuid
+  tutorial   Tutorial @relation(fields: [tutorialId], references: [id], onDelete: Cascade)
+
+  @@index([tutorialId])
+  @@map("tuto_files")
+}
+
+model TutorialStatus {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  status     Int
+  tutorialId String    @unique @db.Uuid
+  tutorial   Tutorial? @relation(fields: [tutorialId], references: [id], onDelete: Cascade)
+
+  @@map("tutorial_status")
+}
+
+model UserTutorialProgress {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @db.Uuid
+  tutorialId String   @db.Uuid
+  progress   Float    @default(0)
+  completed  Boolean  @default(false)
+  updatedAt  DateTime @updatedAt
+
+  user     Account  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tutorial Tutorial @relation(fields: [tutorialId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tutorialId])
+  @@map("users_tutorial_progress")
+}
+
+// NEW: Exam / Assessment
+model TutorialExam {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tutorialId String   @unique @db.Uuid
+  tutorial   Tutorial @relation(fields: [tutorialId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String?
+  passScore   Int     @default(70)
+  isActive    Boolean @default(true)
+
+  questions TutorialExamQuestion[]
+  attempts  TutorialExamAttempt[]
+
+  @@map("tutorial_exams")
+}
+
+model TutorialExamQuestion {
+  id     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examId String       @db.Uuid
+  exam   TutorialExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  prompt   String
+  order    Int     @default(0)
+  multiple Boolean @default(false)
+
+  choices TutorialExamChoice[]
+
+  @@index([examId])
+  @@map("tutorial_exam_questions")
+}
+
+model TutorialExamChoice {
+  id         String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  questionId String               @db.Uuid
+  question   TutorialExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  label     String
+  isCorrect Boolean @default(false)
+  order     Int     @default(0)
+
+  @@index([questionId])
+  @@map("tutorial_exam_choices")
+}
+
+model TutorialExamAttempt {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now())
+
+  examId String       @db.Uuid
+  exam   TutorialExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  userId String  @db.Uuid
+  user   Account @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  score   Int
+  passed  Boolean
+  answers Json
+
+  @@index([userId, createdAt])
+  @@index([examId])
+  @@map("tutorial_exam_attempts")
+}
+
+// -----------------------------------------------------
+// 7SHIFTS SNAPSHOT
+// -----------------------------------------------------
+
+model SevenShiftsSnapshot {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt   DateTime @default(now())
+  fetchedAt   DateTime @default(now())
+  companyId   Int
+  locationId  Int?
+  periodStart DateTime
+  periodEnd   DateTime
+  payload     Json
+  payloadSha1 String
+  source      String   @default("7shifts")
+  note        String?  @db.Text
+
+  @@unique([companyId, locationId, periodStart, periodEnd, payloadSha1])
+  @@index([companyId, locationId, periodStart, periodEnd])
+  @@index([createdAt])
+  @@map("sevenshifts_snapshots")
+}
+
+// -----------------------------------------------------
+// ENUMS
+// -----------------------------------------------------
+
+enum Sexe {
+  HOMME
+  FEMME
+  AUTRE
+}
+
+enum Role {
+  SUPER_ADMIN
+  RESPONSABLE
+  USER
+}
+
+enum PayrollLanguage {
+  FR
+  EN
+}
+
+enum AddressType {
+  PRIMARY
+  SECONDARY
+}
+
+enum EmploymentStatus {
+  ACTIF
+  INACTIF
+  TERMINE
+  CONGE
+}
+
+enum EmployeeType {
+  TEMPS_PLEIN
+  TEMPS_PARTIEL
+}
+
+enum DocumentType {
+  CONTRAT_DE_TRAVAIL
+  T4_RELEVE1
+  // you can add more templates here as you expand
+}
+
+enum DocumentStatus {
+  SIGNED
+  PENDING
+  CANCELED
+}
+
+enum TicketType {
+  PLAINTE
+  DEMANDE
+}
+
+enum TicketCategory {
+  PAIE
+  COLLEGUE
+  IDEE
+  AUTRE
+}
+
+enum AccountStatus {
+  PENDING
+  AVAILABLE
+  BLOCKED
+}
+
+enum NewsType {
+  ANNOUNCEMENT
+  UPDATE
+  OTHER
+}
+
+enum NewsState {
+  PUBLISHED
+  DRAFT
+  ARCHIVED
+}
+
+enum NotificationStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum NotificationType {
+  GENERAL
+  ALERT
+}

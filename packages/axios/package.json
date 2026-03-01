@@ -1,0 +1,13 @@
+{
+    "name": "@repo/axios",
+    "version": "1.0.0",
+    "main": "index.ts",
+    "scripts": {
+        "build": "tsc",
+        "lint": "eslint . --ext .ts,.tsx",
+        "test": "jest"
+    },
+    "dependencies": {
+        "axios": "^1.5.0"
+    }
+}

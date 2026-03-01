@@ -1,0 +1,22 @@
+{
+    "$schema": "https://turbo.build/schema.json",
+    "ui": "tui",
+    "tasks": {
+        "build": {
+            "dependsOn": ["^build"],
+            "outputs": [
+                "apps/server/dist/**",
+                "apps/dashboard/.next/**",
+                "!apps/dashboard/.next/cache/**",
+                "packages/api/dist/**",
+                "packages/axios/dist/**",
+                "packages/db/dist/**",
+                "packages/types/dist/**"
+            ]
+        },
+        "dev": {
+            "cache": false,
+            "persistent": true
+        }
+    }
+}
